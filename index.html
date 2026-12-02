@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Sound Console Workspace</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #ffffff;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000000;
+    }
+
+    .bgm-container {
+      max-width: 600px;
+      margin: 0 auto;
+    }
+
+    /* Header Banner */
+    .bgm-header {
+      background-color: #dbe7f6;
+      border: 2px solid #3b629b;
+      text-align: center;
+      padding: 12px 10px;
+      margin-bottom: 20px;
+    }
+
+    .bgm-header h1 {
+      margin: 0;
+      font-size: 38px;
+      font-weight: normal;
+      color: #000000;
+      letter-spacing: 0.5px;
+    }
+
+    /* Action Button */
+    .bgm-action-btn {
+      background-color: #fff2cc;
+      border: 1px solid #d6b656;
+      padding: 8px 18px;
+      font-size: 18px;
+      color: #000000;
+      cursor: pointer;
+      margin-bottom: 20px;
+      display: inline-block;
+      border-radius: 0;
+    }
+
+    .bgm-action-btn:hover {
+      background-color: #ffe599;
+    }
+
+    .bgm-action-btn:active {
+      background-color: #fce5cd;
+    }
+
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    .toolbar .bgm-action-btn {
+      margin-bottom: 8px;
+    }
+
+    .session-info {
+      font-size: 14px;
+      color: #333333;
+      margin-bottom: 12px;
+    }
+
+    /* Login Box */
+    .login-box {
+      background-color: #dbe7f6;
+      border: 2px solid #3b629b;
+      padding: 20px;
+    }
+
+    .field-group {
+      margin-bottom: 14px;
+    }
+
+    .field-group label {
+      display: block;
+      font-weight: bold;
+      margin-bottom: 6px;
+      font-size: 16px;
+    }
+
+    .field-group input {
+      width: 100%;
+      padding: 10px;
+      font-size: 16px;
+      border: 1px solid #3b629b;
+      background-color: #ffffff;
+      color: #000000;
+    }
+
+    .error-text {
+      color: #990000;
+      font-size: 14px;
+      margin-bottom: 12px;
+      min-height: 18px;
+    }
+
+    /* Project Cards on Home Page */
+    .project-list {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .project-card {
+      background-color: #dbe7f6;
+      border: 2px solid #3b629b;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .project-title {
+      font-weight: bold;
+      font-size: 20px;
+      margin-bottom: 4px;
+    }
+
+    .project-desc {
+      font-size: 14px;
+      color: #333333;
+    }
+
+    /* Sound Grid */
+    .bgm-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    /* Sound Card */
+    .bgm-card {
+      background-color: #dbe7f6;
+      padding: 16px 12px;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .bgm-title {
+      font-weight: bold;
+      font-size: 20px;
+      color: #000000;
+      margin-bottom: 12px;
+    }
+
+    /* Circular Play Button */
+    .bgm-play-btn {
+      width: 130px;
+      height: 130px;
+      border-radius: 50%;
+      background-color: #689bd2;
+      border: 6px solid #ffffff;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 0;
+      outline: none;
+      transition: transform 0.1s ease, background-color 0.1s ease;
+    }
+
+    .bgm-play-btn:hover {
+      background-color: #5587be;
+    }
+
+    .bgm-play-btn:active {
+      transform: scale(0.96);
+    }
+
+    .bgm-play-btn svg {
+      width: 60px;
+      height: 60px;
+      fill: #ffffff;
+      margin-left: 6px;
+    }
+
+    /* Status Text */
+    .bgm-status {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #444444;
+      min-height: 16px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="bgm-container" id="appRoot"></div>
+
+<script>
+  const AUTH_KEY = "bgmWorkspaceLoggedInUser_v1";
+
+  // EDIT SPOT 1: Set your login username and passcode here
+  const VALID_CREDENTIALS = {
+    username: "dipstudio",
+    passcode: "dipstudio@1"
+  };
+
+  // EDIT SPOT 2: Configure your projects and each project's exact audio files
+  // EDIT SPOT 3: Upload matching audio files (like sound1.mp3) to your GitHub repository
+  const projects = [
+    {
+      id: "bgm-console",
+      title: "BGM Player Console",
+      description: "Main BGM console with offline audio cache",
+      dbName: "BGMConsoleAudioCacheDB_bgm_console",
+      sounds: [
+        { id: 1, name: "Protest Slogan", fileUrl: "sound1.mp3" },
+        { id: 2, name: "Tiger", fileUrl: "sound2.mp3" },
+        { id: 3, name: "Cooking SFX", fileUrl: "sound3.mp3" },
+        { id: 4, name: "Happy Ending", fileUrl: "sound4.mp3" },
+        { id: 5, name: "Sound 5", fileUrl: "sound5.mp3" },
+        { id: 6, name: "Sound 6", fileUrl: "sound6.mp3" }
+      ]
+    },
+    {
+      id: "project-2",
+      title: "Project 2",
+      description: "Custom sounds for Project 2",
+      dbName: "BGMConsoleAudioCacheDB_project_2",
+      sounds: [
+        { id: 1, name: "Project 2 Sound 1", fileUrl: "p2_sound1.mp3" },
+        { id: 2, name: "Project 2 Sound 2", fileUrl: "p2_sound2.mp3" }
+      ]
+    }
+  ];
+
+  const STORE_NAME = "audioFiles";
+  let db = null;
+  let activeAudio = null;
+  let activeSoundId = null;
+  let activeProject = null;
+
+  function stopCurrentAudio() {
+    if (activeAudio) {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      activeAudio = null;
+    }
+    activeSoundId = null;
+  }
+
+  function getSavedUser() {
+    try {
+      return localStorage.getItem(AUTH_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function handleLogin(event) {
+    event.preventDefault();
+    const u = document.getElementById("loginUser").value.trim();
+    const p = document.getElementById("loginPass").value;
+    const errEl = document.getElementById("loginError");
+
+    if (u === VALID_CREDENTIALS.username && p === VALID_CREDENTIALS.passcode) {
+      localStorage.setItem(AUTH_KEY, u);
+      activeProject = null;
+      renderView();
+    } else {
+      errEl.textContent = "Wrong username or passcode. Please try again.";
+    }
+  }
+
+  function handleLogout() {
+    stopCurrentAudio();
+    if (db) {
+      db.close();
+      db = null;
+    }
+    localStorage.removeItem(AUTH_KEY);
+    activeProject = null;
+    renderView();
+  }
+
+  function goHome() {
+    stopCurrentAudio();
+    if (db) {
+      db.close();
+      db = null;
+    }
+    activeProject = null;
+    renderView();
+  }
+
+  async function openProjectPage(projectId) {
+    const found = projects.find(proj => proj.id === projectId);
+    if (!found) return;
+    stopCurrentAudio();
+    activeProject = found;
+    renderProjectConsole(found);
+    await initDB(found.dbName);
+  }
+
+  // Initialize IndexedDB for the active project
+  function initDB(dbName) {
+    return new Promise((resolve, reject) => {
+      if (db) {
+        db.close();
+        db = null;
+      }
+      const request = indexedDB.open(dbName, 1);
+      request.onupgradeneeded = (e) => {
+        const upgradeDb = e.target.result;
+        if (!upgradeDb.objectStoreNames.contains(STORE_NAME)) {
+          upgradeDb.createObjectStore(STORE_NAME);
+        }
+      };
+      request.onsuccess = (e) => {
+        db = e.target.result;
+        resolve(db);
+      };
+      request.onerror = (e) => reject(e);
+    });
+  }
+
+  // Get cached audio blob from IndexedDB
+  function getCachedAudio(key) {
+    return new Promise((resolve) => {
+      if (!db) return resolve(null);
+      const tx = db.transaction(STORE_NAME, "readonly");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.get(key);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    });
+  }
+
+  // Save downloaded audio blob to IndexedDB
+  function setCachedAudio(key, blob) {
+    return new Promise((resolve, reject) => {
+      if (!db) return reject(new Error("Database not open"));
+      const tx = db.transaction(STORE_NAME, "readwrite");
+      const store = tx.objectStore(STORE_NAME);
+      const req = store.put(blob, key);
+      req.onsuccess = () => resolve();
+      req.onerror = (e) => reject(e);
+    });
+  }
+
+  // Play audio (from cache or download from repository)
+  async function playSound(id, fileUrl) {
+    const statusElem = document.getElementById(`status-${id}`);
+
+    // If user clicks currently playing sound, stop it
+    if (activeAudio && activeSoundId === id) {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      activeAudio = null;
+      activeSoundId = null;
+      statusElem.textContent = "Stopped";
+      return;
+    }
+
+    // Stop existing playback
+    if (activeAudio) {
+      activeAudio.pause();
+      activeAudio.currentTime = 0;
+      if (activeSoundId) {
+        const prevStatus = document.getElementById(`status-${activeSoundId}`);
+        if (prevStatus) prevStatus.textContent = "";
+      }
+    }
+
+    try {
+      statusElem.textContent = "Checking cache...";
+      let audioBlob = await getCachedAudio(id);
+
+      if (!audioBlob) {
+        statusElem.textContent = "Caching for offline...";
+        const response = await fetch(fileUrl);
+
+        if (!response.ok) throw new Error("Fetch failed");
+
+        audioBlob = await response.blob();
+        await setCachedAudio(id, audioBlob);
+        statusElem.textContent = "Cached & Playing";
+      } else {
+        statusElem.textContent = "Playing from Cache";
+      }
+
+      const audioObjectUrl = URL.createObjectURL(audioBlob);
+      activeAudio = new Audio(audioObjectUrl);
+      activeSoundId = id;
+
+      activeAudio.play();
+
+      activeAudio.onended = () => {
+        statusElem.textContent = "Finished";
+        activeSoundId = null;
+        activeAudio = null;
+      };
+    } catch (err) {
+      console.error(err);
+      statusElem.textContent = "Failed to load audio";
+    }
+  }
+
+  // Erase cache and reload
+  async function eraseCacheAndReload() {
+    stopCurrentAudio();
+    const targetDbName = activeProject ? activeProject.dbName : projects[0].dbName;
+    if (db) {
+      db.close();
+      db = null;
+    }
+    const deleteReq = indexedDB.deleteDatabase(targetDbName);
+    deleteReq.onsuccess = () => {
+      location.reload();
+    };
+    deleteReq.onerror = () => {
+      alert("Failed to clear offline cache.");
+    };
+  }
+
+  function renderLoginView() {
+    const root = document.getElementById("appRoot");
+    root.innerHTML = `
+      <div class="bgm-header">
+        <h1>Login</h1>
+      </div>
+
+      <form class="login-box" onsubmit="handleLogin(event)">
+        <div class="field-group">
+          <label for="loginUser">Username</label>
+          <input id="loginUser" type="text" autocomplete="username" required>
+        </div>
+
+        <div class="field-group">
+          <label for="loginPass">Passcode</label>
+          <input id="loginPass" type="password" autocomplete="current-password" required>
+        </div>
+
+        <div class="error-text" id="loginError"></div>
+
+        <button class="bgm-action-btn" type="submit">Log In</button>
+      </form>
+    `;
+  }
+
+  function renderHomeView(username) {
+    const root = document.getElementById("appRoot");
+    const cardsHtml = projects.map(proj => `
+      <div class="project-card">
+        <div>
+          <div class="project-title">${proj.title}</div>
+          <div class="project-desc">${proj.description} (${proj.sounds.length} sounds)</div>
+        </div>
+        <button class="bgm-action-btn" style="margin-bottom: 0;" onclick="openProjectPage('${proj.id}')">Open</button>
+      </div>
+    `).join("");
+
+    root.innerHTML = `
+      <div class="bgm-header">
+        <h1>Projects</h1>
+      </div>
+
+      <div class="toolbar">
+        <div class="session-info">Signed in as <strong>${username}</strong></div>
+        <button class="bgm-action-btn" onclick="handleLogout()">Logout</button>
+      </div>
+
+      <div class="project-list">
+        ${cardsHtml}
+      </div>
+    `;
+  }
+
+  function renderProjectConsole(project) {
+    const root = document.getElementById("appRoot");
+    const gridHtml = project.sounds.map(sound => `
+      <div class="bgm-card">
+        <div class="bgm-title">${sound.name}</div>
+        <button class="bgm-play-btn" onclick="playSound(${sound.id}, '${sound.fileUrl}')" title="Play ${sound.name}">
+          <svg viewBox="0 0 24 24">
+            <path d="M8 5v14l11-7z"/>
+          </svg>
+        </button>
+        <div class="bgm-status" id="status-${sound.id}"></div>
+      </div>
+    `).join("");
+
+    root.innerHTML = `
+      <div class="bgm-header">
+        <h1>${project.title}</h1>
+      </div>
+
+      <div class="toolbar">
+        <button class="bgm-action-btn" onclick="goHome()">Back to Home</button>
+        <button class="bgm-action-btn" onclick="handleLogout()">Logout</button>
+      </div>
+
+      <button class="bgm-action-btn" onclick="eraseCacheAndReload()">Erase Cache and Reload</button>
+
+      <div class="bgm-grid" id="bgmGrid">
+        ${gridHtml}
+      </div>
+    `;
+  }
+
+  function renderView() {
+    const savedUser = getSavedUser();
+    if (!savedUser) {
+      renderLoginView();
+      return;
+    }
+    if (activeProject) {
+      renderProjectConsole(activeProject);
+      return;
+    }
+    renderHomeView(savedUser);
+  }
+
+  document.addEventListener("DOMContentLoaded", renderView);
+</script>
+
+</body>
+</html>
