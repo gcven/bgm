@@ -214,26 +214,25 @@
   const ACTIVE_PROJECT_KEY = "bgmWorkspaceActiveProject_v1";
 
   // EDIT SPOT 1: Set your login username and passcode here
-  const VALID_CREDENTIALS = {
-    username: "abc",
-    passcode: "123"
-  };
-
+const VALID_USERS = [
+  { username: "ami", passcode: "janina" },
+  { username: "dip", passcode: "dd11" },
+  { username: "sk", passcode: "s1" }
+];
+  
   // EDIT SPOT 2: Configure your projects and each project's exact audio files
   // EDIT SPOT 3: Upload matching audio files (like sound1.mp3) to your GitHub repository
   const projects = [
     {
       id: "bgm-console",
-      title: "BGM Player Console",
+      title: "Project 1",
       description: "Main BGM console with offline audio cache",
       dbName: "BGMConsoleAudioCacheDB_bgm_console",
       sounds: [
-        { id: 1, name: "Protest Slogan", fileUrl: "sound1.mp3" },
-        { id: 2, name: "Tiger", fileUrl: "sound2.mp3" },
-        { id: 3, name: "Cooking SFX", fileUrl: "sound3.mp3" },
-        { id: 4, name: "Happy Ending", fileUrl: "sound4.mp3" },
-        { id: 5, name: "Sound 5", fileUrl: "sound5.mp3" },
-        { id: 6, name: "Sound 6", fileUrl: "sound6.mp3" }
+        { id: 1, name: "Protest Slogan", fileUrl: "P1S1.mp3" },
+        { id: 2, name: "Tiger Roar", fileUrl: "P1S2.mp3" },
+        { id: 3, name: "Cooking SFX", fileUrl: "P1S3.mp3" },
+        { id: 4, name: "Happy Ending", fileUrl: "P1S4.mp3" },
       ]
     },
     {
@@ -301,21 +300,25 @@
     }
   }
 
-  function handleLogin(event) {
-    event.preventDefault();
-    const u = document.getElementById("loginUser").value.trim();
-    const p = document.getElementById("loginPass").value;
-    const errEl = document.getElementById("loginError");
+function handleLogin(event) {
+  event.preventDefault();
+  const u = document.getElementById("loginUser").value.trim();
+  const p = document.getElementById("loginPass").value;
+  const errEl = document.getElementById("loginError");
 
-    if (u === VALID_CREDENTIALS.username && p === VALID_CREDENTIALS.passcode) {
-      localStorage.setItem(AUTH_KEY, u);
-      activeProject = null;
-      setSavedProjectId(null);
-      renderView();
-    } else {
-      errEl.textContent = "Wrong username or passcode. Please try again.";
-    }
+  const matchedUser = VALID_USERS.find(
+    (user) => user.username === u && user.passcode === p
+  );
+
+  if (matchedUser) {
+    localStorage.setItem(AUTH_KEY, matchedUser.username);
+    activeProject = null;
+    setSavedProjectId(null);
+    renderView();
+  } else {
+    errEl.textContent = "Wrong username or passcode. Please try again.";
   }
+}
 
   function handleLogout() {
     stopCurrentAudio();
