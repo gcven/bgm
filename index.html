@@ -363,7 +363,6 @@
     });
   }
 
-  // Ensure DB is ready even if user clicks play right away
   async function ensureDBReady() {
     if (!db && activeProject) {
       await initDB(activeProject.dbName);
@@ -453,7 +452,7 @@
     } catch (err) {
       console.error(err);
       stopCurrentAudio();
-      if (statusElem) statusElem.textContent = "Failed to load audio (check file or offline cache)";
+      if (statusElem) statusElem.textContent = "Failed to load audio (not cached offline)";
     }
   }
 
@@ -462,6 +461,13 @@
     stopCurrentAudio();
     const targetDbName = activeProject ? activeProject.dbName : projects[0].dbName;
     closeDB();
+
+    if ("caches" in window) {
+      try {
+        const keys = await caches.keys();
+        await Promise.all(keys.map((k) => caches.delete(k)));
+      } catch (e) {}
+    }
 
     const deleteReq = indexedDB.deleteDatabase(targetDbName);
 
@@ -478,44 +484,14 @@
     };
   }
 
-  // Register inline Service Worker so the page itself stays available offline
-  function registerOfflinePageWorker() {
+  // Register real Service Worker file (sw.js) for full offline page loading
+  async function registerOfflineServiceWorker() {
     if (!("serviceWorker" in navigator)) return;
-    if (location.protocol !== "https:" && location.hostname !== "localhost") return;
-
-    const swCode = `
-      const PAGE_CACHE = "bgm-workspace-page-v1";
-      self.addEventListener("install", (event) => {
-        event.waitUntil(
-          caches.open(PAGE_CACHE).then((cache) => cache.addAll(["./"]))
-        );
-        self.skipWaiting();
-      });
-      self.addEventListener("activate", (event) => {
-        event.waitUntil(self.clients.claim());
-      });
-      self.addEventListener("fetch", (event) => {
-        if (event.request.method !== "GET") return;
-        const url = new URL(event.request.url);
-        if (url.origin !== self.location.origin) return;
-        if (url.pathname.endsWith(".mp3") || url.pathname.endsWith(".wav") || url.pathname.endsWith(".ogg")) {
-          return;
-        }
-        event.respondWith(
-          caches.match(event.request).then((cached) => {
-            return cached || fetch(event.request).then((res) => {
-              const copy = res.clone();
-              caches.open(PAGE_CACHE).then((cache) => cache.put(event.request, copy));
-              return res;
-            }).catch(() => cached);
-          })
-        );
-      });
-    `;
-
-    const blob = new Blob([swCode], { type: "application/javascript" });
-    const swUrl = URL.createObjectURL(blob);
-    navigator.serviceWorker.register(swUrl).catch(() => {});
+    try {
+      await navigator.serviceWorker.register("./sw.js");
+    } catch (err) {
+      console.error("Service Worker registration failed:", err);
+    }
   }
 
   function renderLoginView() {
@@ -625,7 +601,7 @@
   }
 
   document.addEventListener("DOMContentLoaded", async () => {
-    registerOfflinePageWorker();
+    await registerOfflineServiceWorker();
     await renderView();
   });
 </script>
