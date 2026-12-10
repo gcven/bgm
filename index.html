@@ -211,6 +211,7 @@
 
 <script>
   const AUTH_KEY = "bgmWorkspaceLoggedInUser_v1";
+  const ACTIVE_PROJECT_KEY = "bgmWorkspaceActiveProject_v1";
 
   // EDIT SPOT 1: Set your login username and passcode here
   const VALID_CREDENTIALS = {
@@ -250,6 +251,7 @@
   const STORE_NAME = "audioFiles";
   let db = null;
   let activeAudio = null;
+  let activeObjectUrl = null;
   let activeSoundId = null;
   let activeProject = null;
 
@@ -259,12 +261,41 @@
       activeAudio.currentTime = 0;
       activeAudio = null;
     }
+    if (activeObjectUrl) {
+      URL.revokeObjectURL(activeObjectUrl);
+      activeObjectUrl = null;
+    }
     activeSoundId = null;
+  }
+
+  function closeDB() {
+    if (db) {
+      db.close();
+      db = null;
+    }
   }
 
   function getSavedUser() {
     try {
       return localStorage.getItem(AUTH_KEY);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function setSavedProjectId(projectId) {
+    try {
+      if (projectId) {
+        localStorage.setItem(ACTIVE_PROJECT_KEY, projectId);
+      } else {
+        localStorage.removeItem(ACTIVE_PROJECT_KEY);
+      }
+    } catch (e) {}
+  }
+
+  function getSavedProjectId() {
+    try {
+      return localStorage.getItem(ACTIVE_PROJECT_KEY);
     } catch (e) {
       return null;
     }
@@ -279,6 +310,7 @@
     if (u === VALID_CREDENTIALS.username && p === VALID_CREDENTIALS.passcode) {
       localStorage.setItem(AUTH_KEY, u);
       activeProject = null;
+      setSavedProjectId(null);
       renderView();
     } else {
       errEl.textContent = "Wrong username or passcode. Please try again.";
@@ -287,22 +319,18 @@
 
   function handleLogout() {
     stopCurrentAudio();
-    if (db) {
-      db.close();
-      db = null;
-    }
+    closeDB();
     localStorage.removeItem(AUTH_KEY);
+    setSavedProjectId(null);
     activeProject = null;
     renderView();
   }
 
   function goHome() {
     stopCurrentAudio();
-    if (db) {
-      db.close();
-      db = null;
-    }
+    closeDB();
     activeProject = null;
+    setSavedProjectId(null);
     renderView();
   }
 
@@ -311,6 +339,7 @@
     if (!found) return;
     stopCurrentAudio();
     activeProject = found;
+    setSavedProjectId(found.id);
     renderProjectConsole(found);
     await initDB(found.dbName);
   }
@@ -318,10 +347,7 @@
   // Initialize IndexedDB for the active project
   function initDB(dbName) {
     return new Promise((resolve, reject) => {
-      if (db) {
-        db.close();
-        db = null;
-      }
+      closeDB();
       const request = indexedDB.open(dbName, 1);
       request.onupgradeneeded = (e) => {
         const upgradeDb = e.target.result;
@@ -337,15 +363,26 @@
     });
   }
 
+  // Ensure DB is ready even if user clicks play right away
+  async function ensureDBReady() {
+    if (!db && activeProject) {
+      await initDB(activeProject.dbName);
+    }
+  }
+
   // Get cached audio blob from IndexedDB
   function getCachedAudio(key) {
     return new Promise((resolve) => {
       if (!db) return resolve(null);
-      const tx = db.transaction(STORE_NAME, "readonly");
-      const store = tx.objectStore(STORE_NAME);
-      const req = store.get(key);
-      req.onsuccess = () => resolve(req.result);
-      req.onerror = () => resolve(null);
+      try {
+        const tx = db.transaction(STORE_NAME, "readonly");
+        const store = tx.objectStore(STORE_NAME);
+        const req = store.get(key);
+        req.onsuccess = () => resolve(req.result || null);
+        req.onerror = () => resolve(null);
+      } catch (e) {
+        resolve(null);
+      }
     });
   }
 
@@ -356,8 +393,9 @@
       const tx = db.transaction(STORE_NAME, "readwrite");
       const store = tx.objectStore(STORE_NAME);
       const req = store.put(blob, key);
-      req.onsuccess = () => resolve();
-      req.onerror = (e) => reject(e);
+      tx.oncomplete = () => resolve();
+      tx.onerror = (e) => reject(e.target.error || e);
+      req.onerror = (e) => reject(e.target.error || e);
     });
   }
 
@@ -367,55 +405,55 @@
 
     // If user clicks currently playing sound, stop it
     if (activeAudio && activeSoundId === id) {
-      activeAudio.pause();
-      activeAudio.currentTime = 0;
-      activeAudio = null;
-      activeSoundId = null;
-      statusElem.textContent = "Stopped";
+      stopCurrentAudio();
+      if (statusElem) statusElem.textContent = "Stopped";
       return;
     }
 
     // Stop existing playback
     if (activeAudio) {
-      activeAudio.pause();
-      activeAudio.currentTime = 0;
-      if (activeSoundId) {
-        const prevStatus = document.getElementById(`status-${activeSoundId}`);
+      const prevId = activeSoundId;
+      stopCurrentAudio();
+      if (prevId) {
+        const prevStatus = document.getElementById(`status-${prevId}`);
         if (prevStatus) prevStatus.textContent = "";
       }
     }
 
     try {
-      statusElem.textContent = "Checking cache...";
+      if (statusElem) statusElem.textContent = "Checking cache...";
+      await ensureDBReady();
+
       let audioBlob = await getCachedAudio(id);
 
       if (!audioBlob) {
-        statusElem.textContent = "Caching for offline...";
-        const response = await fetch(fileUrl);
-
+        if (statusElem) statusElem.textContent = "Caching for offline...";
+        const response = await fetch(fileUrl, { cache: "no-store" });
         if (!response.ok) throw new Error("Fetch failed");
 
         audioBlob = await response.blob();
+        if (!audioBlob || audioBlob.size === 0) throw new Error("Empty audio file");
+
         await setCachedAudio(id, audioBlob);
-        statusElem.textContent = "Cached & Playing";
+        if (statusElem) statusElem.textContent = "Cached & Playing";
       } else {
-        statusElem.textContent = "Playing from Cache";
+        if (statusElem) statusElem.textContent = "Playing from Cache";
       }
 
-      const audioObjectUrl = URL.createObjectURL(audioBlob);
-      activeAudio = new Audio(audioObjectUrl);
+      activeObjectUrl = URL.createObjectURL(audioBlob);
+      activeAudio = new Audio(activeObjectUrl);
       activeSoundId = id;
 
-      activeAudio.play();
+      await activeAudio.play();
 
       activeAudio.onended = () => {
-        statusElem.textContent = "Finished";
-        activeSoundId = null;
-        activeAudio = null;
+        if (statusElem) statusElem.textContent = "Finished";
+        stopCurrentAudio();
       };
     } catch (err) {
       console.error(err);
-      statusElem.textContent = "Failed to load audio";
+      stopCurrentAudio();
+      if (statusElem) statusElem.textContent = "Failed to load audio (check file or offline cache)";
     }
   }
 
@@ -423,17 +461,61 @@
   async function eraseCacheAndReload() {
     stopCurrentAudio();
     const targetDbName = activeProject ? activeProject.dbName : projects[0].dbName;
-    if (db) {
-      db.close();
-      db = null;
-    }
+    closeDB();
+
     const deleteReq = indexedDB.deleteDatabase(targetDbName);
+
     deleteReq.onsuccess = () => {
       location.reload();
     };
+
+    deleteReq.onblocked = () => {
+      alert("Close other tabs using this site first, then try Erase Cache and Reload again.");
+    };
+
     deleteReq.onerror = () => {
       alert("Failed to clear offline cache.");
     };
+  }
+
+  // Register inline Service Worker so the page itself stays available offline
+  function registerOfflinePageWorker() {
+    if (!("serviceWorker" in navigator)) return;
+    if (location.protocol !== "https:" && location.hostname !== "localhost") return;
+
+    const swCode = `
+      const PAGE_CACHE = "bgm-workspace-page-v1";
+      self.addEventListener("install", (event) => {
+        event.waitUntil(
+          caches.open(PAGE_CACHE).then((cache) => cache.addAll(["./"]))
+        );
+        self.skipWaiting();
+      });
+      self.addEventListener("activate", (event) => {
+        event.waitUntil(self.clients.claim());
+      });
+      self.addEventListener("fetch", (event) => {
+        if (event.request.method !== "GET") return;
+        const url = new URL(event.request.url);
+        if (url.origin !== self.location.origin) return;
+        if (url.pathname.endsWith(".mp3") || url.pathname.endsWith(".wav") || url.pathname.endsWith(".ogg")) {
+          return;
+        }
+        event.respondWith(
+          caches.match(event.request).then((cached) => {
+            return cached || fetch(event.request).then((res) => {
+              const copy = res.clone();
+              caches.open(PAGE_CACHE).then((cache) => cache.put(event.request, copy));
+              return res;
+            }).catch(() => cached);
+          })
+        );
+      });
+    `;
+
+    const blob = new Blob([swCode], { type: "application/javascript" });
+    const swUrl = URL.createObjectURL(blob);
+    navigator.serviceWorker.register(swUrl).catch(() => {});
   }
 
   function renderLoginView() {
@@ -521,20 +603,31 @@
     `;
   }
 
-  function renderView() {
+  async function renderView() {
     const savedUser = getSavedUser();
     if (!savedUser) {
       renderLoginView();
       return;
     }
-    if (activeProject) {
-      renderProjectConsole(activeProject);
-      return;
+
+    const savedProjectId = getSavedProjectId();
+    if (savedProjectId) {
+      const found = projects.find(proj => proj.id === savedProjectId);
+      if (found) {
+        activeProject = found;
+        renderProjectConsole(found);
+        await initDB(found.dbName);
+        return;
+      }
     }
+
     renderHomeView(savedUser);
   }
 
-  document.addEventListener("DOMContentLoaded", renderView);
+  document.addEventListener("DOMContentLoaded", async () => {
+    registerOfflinePageWorker();
+    await renderView();
+  });
 </script>
 
 </body>
